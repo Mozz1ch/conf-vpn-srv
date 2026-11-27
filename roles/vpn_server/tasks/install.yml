@@ -1,0 +1,31 @@
+---
+- name: Install required system packages
+  ansible.builtin.apt:
+    name: "{{ vpn_server_common_packages }}"
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Check whether 3x-ui result file already exists
+  ansible.builtin.stat:
+    path: "{{ vpn_server_xui_result_file }}"
+  register: vpn_xui_result_stat
+
+- name: Install 3x-ui using upstream non-interactive installer
+  ansible.builtin.shell: |
+    set -o pipefail
+    curl -fsSL {{ vpn_server_xui_install_url | quote }} | bash
+  args:
+    executable: /bin/bash
+  environment:
+    XUI_NONINTERACTIVE: "{{ '1' if vpn_server_xui_noninteractive else '0' }}"
+  when: not vpn_xui_result_stat.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Ensure x-ui service is enabled and started
+  ansible.builtin.systemd:
+    name: x-ui
+    enabled: true
+    state: started

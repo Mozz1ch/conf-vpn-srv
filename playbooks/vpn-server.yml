@@ -1,0 +1,11 @@
+---
+- name: Настройка ВПН сервера
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 1
+  vars_files:
+    - ../vault/secrets.yml
+
+  roles:
+    - vpn_server

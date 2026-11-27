@@ -1,0 +1,113 @@
+---
+- name: Build allowed TCP port list
+  ansible.builtin.set_fact:
+    vpn_server_allowed_tcp_ports: >-
+      {{
+        ([vpn_server_ssh_port | int, vpn_server_xui_panel_port | int]
+        + ([80] if vpn_server_firewall_allow_http else [])
+        + ([443] if vpn_server_firewall_allow_https else [])
+        + (vpn_server_firewall_allow_vpn_tcp_ports | map('int') | list)
+        + (vpn_server_firewall_extra_tcp_ports | map('int') | list))
+        | unique | sort
+      }}
+
+- name: Build allowed UDP port list
+  ansible.builtin.set_fact:
+    vpn_server_allowed_udp_ports: >-
+      {{
+        (vpn_server_firewall_allow_vpn_udp_ports | map('int') | list)
+        + (vpn_server_firewall_extra_udp_ports | map('int') | list)
+        | unique | sort
+      }}
+
+- name: Validate firewall ports
+  ansible.builtin.assert:
+    that:
+      - (vpn_server_allowed_tcp_ports + vpn_server_allowed_udp_ports) | length > 0
+      - (vpn_server_allowed_tcp_ports + vpn_server_allowed_udp_ports) | select('lt', 1) | list | length == 0
+      - (vpn_server_allowed_tcp_ports + vpn_server_allowed_udp_ports) | select('gt', 65535) | list | length == 0
+
+- name: Ensure iptables persistence directory exists
+  ansible.builtin.file:
+    path: /etc/iptables
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Save current IPv4 ruleset for rollback
+  ansible.builtin.shell: "iptables-save > /root/iptables.before-ansible.v4"
+  changed_when: false
+
+- name: Render candidate IPv4 ruleset
+  ansible.builtin.template:
+    src: iptables.rules.v4.j2
+    dest: /root/iptables.ansible-candidate.v4
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Validate candidate ruleset without applying
+  ansible.builtin.command: iptables-restore --test /root/iptables.ansible-candidate.v4
+  changed_when: false
+
+- name: Schedule automatic firewall rollback
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --quiet
+      - --unit=ansible-vpn-fw-rollback
+      - "--on-active={{ vpn_server_firewall_rollback_seconds }}s"
+      - /bin/bash
+      - -c
+      - "iptables-restore < /root/iptables.before-ansible.v4"
+  changed_when: true
+
+- name: Apply candidate firewall rules
+  ansible.builtin.command: iptables-restore /root/iptables.ansible-candidate.v4
+  changed_when: true
+
+- name: Verify new SSH port is reachable from the controller
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host | default(inventory_hostname) }}"
+    port: "{{ vpn_server_ssh_port }}"
+    state: started
+    connect_timeout: 5
+    timeout: 30
+  delegate_to: localhost
+  become: false
+
+- name: Cancel rollback timer after SSH port is reachable
+  ansible.builtin.systemd:
+    name: ansible-vpn-fw-rollback.timer
+    state: stopped
+  failed_when: false
+
+- name: Stop rollback service if it has already started
+  ansible.builtin.systemd:
+    name: ansible-vpn-fw-rollback.service
+    state: stopped
+  failed_when: false
+
+- name: Persist verified firewall rules
+  ansible.builtin.shell: |
+    iptables-save > /etc/iptables/rules.v4
+    chmod 0600 /etc/iptables/rules.v4
+  when: vpn_server_firewall_persist | bool
+  changed_when: true
+
+- name: Remove temporary firewall files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /root/iptables.before-ansible.v4
+    - /root/iptables.ansible-candidate.v4
+
+- name: Warn about unmanaged IPv6
+  ansible.builtin.debug:
+    msg: >-
+      IPv6 is not managed by this role. Ensure IPv6 is disabled at the OS/provider
+      level or implement an equivalent ip6tables policy; otherwise IPv6 may bypass
+      the IPv4 firewall.
+  when: not vpn_server_firewall_manage_ipv6 | bool

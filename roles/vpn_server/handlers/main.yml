@@ -1,0 +1,3 @@
+---
+# SSH restart is handled explicitly in tasks/ssh.yml:
+# validate config -> daemon_reload -> restart -> wait for new port.

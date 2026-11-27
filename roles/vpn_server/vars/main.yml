@@ -1,0 +1,8 @@
+---
+vpn_server_common_packages:
+  - ca-certificates
+  - curl
+  - iptables
+  - iptables-persistent
+  - openssh-server
+  - python3

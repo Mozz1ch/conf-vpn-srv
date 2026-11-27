@@ -1,0 +1,67 @@
+---
+- name: Ensure root SSH directory exists
+  ansible.builtin.file:
+    path: /root/.ssh
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install authorized root public keys
+  ansible.posix.authorized_key:
+    user: "{{ vpn_server_ssh_user }}"
+    key: "{{ item }}"
+    state: present
+    manage_dir: true
+  loop: "{{ vpn_server_ssh_authorized_keys }}"
+  no_log: true
+
+# Keep a second sshd_config drop-in so package defaults do not override our settings.
+- name: Ensure sshd_config includes configuration snippets
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^[#\\s]*Include\\s+/etc/ssh/sshd_config\\.d/\\*\\.conf'
+    line: 'Include /etc/ssh/sshd_config.d/*.conf'
+    insertbefore: BOF
+    state: present
+  notify: Validate SSH config
+
+- name: Create SSH hardening drop-in
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-ansible-vpn-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      Port {{ vpn_server_ssh_port }}
+      PermitRootLogin {{ vpn_server_ssh_permit_root_login }}
+      PubkeyAuthentication {{ vpn_server_ssh_pubkey_authentication }}
+      PasswordAuthentication {{ vpn_server_ssh_password_authentication }}
+      KbdInteractiveAuthentication {{ vpn_server_ssh_kbd_interactive_authentication }}
+      AuthenticationMethods publickey
+      PermitEmptyPasswords no
+      AllowTcpForwarding yes
+
+- name: Validate sshd configuration before applying
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+  become: true
+
+- name: Restart SSH service
+  ansible.builtin.systemd:
+    name: ssh
+    state: restarted
+  become: true
+
+- name: Wait for SSH on the new port
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host | default(inventory_hostname) }}"
+    port: "{{ vpn_server_ssh_port }}"
+    delay: 2
+    timeout: 45
+  delegate_to: localhost
+  become: false

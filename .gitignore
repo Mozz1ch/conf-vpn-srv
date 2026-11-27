@@ -26,6 +26,7 @@ vault-password-file
 inventory/local/
 inventory/dev-local.ini
 inventory/prod-local.ini
+hosts.ini
 
 # =========================
 # Secrets
@@ -35,6 +36,7 @@ inventory/prod-local.ini
 secrets/
 secret/
 credentials/
+secrets.yml
 *.secret
 *.secrets
 *.pem
@@ -86,4 +88,3 @@ logs/
 tmp/
 temp/
 .cache/
-

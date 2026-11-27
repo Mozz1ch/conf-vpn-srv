@@ -1,0 +1,50 @@
+---
+- name: Display detected OS information
+  ansible.builtin.debug:
+    msg:
+      - "Distribution: {{ ansible_facts['distribution'] }}"
+      - "Version: {{ ansible_facts['distribution_version'] }}"
+      - "Major version: {{ ansible_facts['distribution_major_version'] }}"
+
+- name: Validate target OS
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] in vpn_server_supported_os
+      - >-
+        (ansible_facts['distribution_major_version'] | string)
+        in vpn_server_supported_os[ansible_facts['distribution']]
+    fail_msg: >-
+      Unsupported OS: {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] }}.
+      Supported systems: Ubuntu 24/22 and Debian 12/13.
+
+- name: Validate configuration
+  ansible.builtin.assert:
+    that:
+      - vpn_server_ssh_port | int >= 1
+      - vpn_server_ssh_port | int <= 65535
+      - vpn_server_ssh_port | int != 22
+      - vpn_server_ssh_authorized_keys | length > 0
+    fail_msg: >-
+      Set vpn_server_ssh_authorized_keys (preferably in Ansible Vault),
+      and choose a valid non-default SSH port. Do not run without a tested
+      public key.
+
+- name: Update operating system
+  ansible.builtin.import_tasks: update.yml
+
+- name: Install 3x-ui
+  ansible.builtin.import_tasks: install.yml
+
+- name: Read 3x-ui credentials
+  ansible.builtin.import_tasks: credentials.yml
+
+- name: Configure SSH access
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Disable IPv6 when this deployment is IPv4-only
+  ansible.builtin.import_tasks: ipv6.yml
+  when: not vpn_server_firewall_manage_ipv6 | bool
+
+- name: Configure firewall
+  ansible.builtin.import_tasks: firewall.yml
