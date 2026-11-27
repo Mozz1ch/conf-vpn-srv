@@ -1,0 +1,89 @@
+
+# =========================
+# Ansible
+# =========================
+
+# Retry files
+*.retry
+
+# Ansible temporary files
+.ansible/
+*.swp
+*.swo
+*~
+
+# Ansible Vault passwords
+.vault_pass
+.vault_password
+vault-password
+vault-password-file
+
+# =========================
+# Inventory
+# =========================
+
+# Local inventories
+inventory/local/
+inventory/dev-local.ini
+inventory/prod-local.ini
+
+# =========================
+# Secrets
+# =========================
+
+# Sensitive variables
+secrets/
+secret/
+credentials/
+*.secret
+*.secrets
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Vault encrypted files should be committed,
+# so do not ignore group_vars/host_vars by default.
+
+# =========================
+# Python
+# =========================
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# =========================
+# IDE
+# =========================
+
+.vscode/
+.idea/
+*.iml
+
+# =========================
+# OS
+# =========================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =========================
+# Logs
+# =========================
+
+*.log
+logs/
+
+# =========================
+# Temporary files
+# =========================
+
+tmp/
+temp/
+.cache/
+
