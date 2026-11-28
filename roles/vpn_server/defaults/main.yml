@@ -1,5 +1,5 @@
 ---
-# Supported targets: Ubuntu 24.04 and Debian 12.
+# Поддерживаемые системы: Ubuntu 24.04 и Debian 12.
 vpn_server_supported_os:
   Ubuntu:
     - "22"
@@ -8,7 +8,7 @@ vpn_server_supported_os:
     - "12"
     - "13"
 
-# SSH hardening. Keep the initial SSH session open until the new port is tested.
+# Усиление безопасности SSH. Держите исходную SSH-сессию открытой до проверки нового порта.
 vpn_server_ssh_port: 2222
 vpn_server_ssh_user: root
 vpn_server_ssh_permit_root_login: "prohibit-password"
@@ -17,7 +17,7 @@ vpn_server_ssh_kbd_interactive_authentication: "no"
 vpn_server_ssh_pubkey_authentication: "yes"
 vpn_server_ssh_authorized_keys: []
 
-# 3x-ui official installer. Review upstream script before deploying in production.
+# Официальный установщик 3x-ui. Проверьте сторонний скрипт перед использованием в продакшене.
 vpn_server_xui_install_url: >-
   https://raw.githubusercontent.com/MHSanaei/3x-ui/master/install.sh
 vpn_server_xui_noninteractive: true
@@ -25,7 +25,7 @@ vpn_server_xui_result_file: /etc/x-ui/install-result.env
 vpn_server_xui_credentials_dir: /root/.config/ansible-vpn
 vpn_server_xui_credentials_file: "{{ vpn_server_xui_credentials_dir }}/3x-ui.env"
 
-# Network exposure. Panel port is discovered after installation and opened dynamically.
+# Сетевые настройки. Порт панели обнаруживается после установки и открывается динамически.
 vpn_server_firewall_ssh_port: "{{ vpn_server_ssh_port }}"
 vpn_server_firewall_allow_http: true
 vpn_server_firewall_allow_https: true
@@ -36,7 +36,7 @@ vpn_server_firewall_extra_tcp_ports: []
 vpn_server_firewall_extra_udp_ports: []
 vpn_server_firewall_manage_ipv6: false
 
-# Set true only if the server has a tested out-of-band/console recovery path.
-# Firewall changes are otherwise staged with a timed rollback safety net.
+# Установите true только при наличии проверенного внеполосного доступа к серверу.
+# Иначе изменения файрвола применяются с откатом по таймеру.
 vpn_server_firewall_rollback_seconds: 180
 vpn_server_firewall_persist: true

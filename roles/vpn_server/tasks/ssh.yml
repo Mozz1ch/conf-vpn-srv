@@ -1,5 +1,5 @@
 ---
-- name: Ensure root SSH directory exists
+- name: Создание SSH-каталога root
   ansible.builtin.file:
     path: /root/.ssh
     state: directory
@@ -7,7 +7,7 @@
     group: root
     mode: "0700"
 
-- name: Install authorized root public keys
+- name: Установка авторизованных публичных ключей root
   ansible.posix.authorized_key:
     user: "{{ vpn_server_ssh_user }}"
     key: "{{ item }}"
@@ -16,17 +16,16 @@
   loop: "{{ vpn_server_ssh_authorized_keys }}"
   no_log: true
 
-# Keep a second sshd_config drop-in so package defaults do not override our settings.
-- name: Ensure sshd_config includes configuration snippets
+# Дополнительный drop-in для sshd_config, чтобы настройки не переопределялись пакетом.
+- name: Проверка включения конфигурационных фрагментов в sshd_config
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
-    regexp: '^[#\\s]*Include\\s+/etc/ssh/sshd_config\\.d/\\*\\.conf'
+    regexp: '^[#\s]*Include\s+/etc/ssh/sshd_config\.d/\*\.conf'
     line: 'Include /etc/ssh/sshd_config.d/*.conf'
     insertbefore: BOF
     state: present
-  notify: Validate SSH config
 
-- name: Create SSH hardening drop-in
+- name: Создание drop-in для усиления безопасности SSH
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/00-ansible-vpn-hardening.conf
     owner: root
@@ -42,22 +41,22 @@
       PermitEmptyPasswords no
       AllowTcpForwarding yes
 
-- name: Validate sshd configuration before applying
+- name: Проверка sshd-конфигурации перед применением
   ansible.builtin.command: /usr/sbin/sshd -t
   changed_when: false
 
-- name: Reload systemd daemon
+- name: Перезагрузка демона systemd
   ansible.builtin.systemd:
     daemon_reload: true
   become: true
 
-- name: Restart SSH service
+- name: Перезапуск SSH-службы
   ansible.builtin.systemd:
     name: ssh
     state: restarted
   become: true
 
-- name: Wait for SSH on the new port
+- name: Ожидание SSH на новом порту
   ansible.builtin.wait_for:
     host: "{{ ansible_host | default(inventory_hostname) }}"
     port: "{{ vpn_server_ssh_port }}"

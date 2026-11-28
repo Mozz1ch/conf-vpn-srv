@@ -1,5 +1,5 @@
 ---
-- name: Refresh apt metadata and upgrade installed packages
+- name: Обновление метаданных apt и обновление установленных пакетов
   ansible.builtin.apt:
     update_cache: true
     upgrade: dist

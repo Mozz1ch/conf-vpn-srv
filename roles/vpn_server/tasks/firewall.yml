@@ -1,5 +1,5 @@
 ---
-- name: Build allowed TCP port list
+- name: Формирование списка разрешённых TCP-портов
   ansible.builtin.set_fact:
     vpn_server_allowed_tcp_ports: >-
       {{
@@ -11,7 +11,7 @@
         | unique | sort
       }}
 
-- name: Build allowed UDP port list
+- name: Формирование списка разрешённых UDP-портов
   ansible.builtin.set_fact:
     vpn_server_allowed_udp_ports: >-
       {{
@@ -20,14 +20,14 @@
         | unique | sort
       }}
 
-- name: Validate firewall ports
+- name: Проверка портов файрвола
   ansible.builtin.assert:
     that:
       - (vpn_server_allowed_tcp_ports + vpn_server_allowed_udp_ports) | length > 0
       - (vpn_server_allowed_tcp_ports + vpn_server_allowed_udp_ports) | select('lt', 1) | list | length == 0
       - (vpn_server_allowed_tcp_ports + vpn_server_allowed_udp_ports) | select('gt', 65535) | list | length == 0
 
-- name: Ensure iptables persistence directory exists
+- name: Создание каталога для сохранения правил iptables
   ansible.builtin.file:
     path: /etc/iptables
     state: directory
@@ -35,11 +35,11 @@
     group: root
     mode: "0755"
 
-- name: Save current IPv4 ruleset for rollback
+- name: Сохранение текущих IPv4-правил для отката
   ansible.builtin.shell: "iptables-save > /root/iptables.before-ansible.v4"
   changed_when: false
 
-- name: Render candidate IPv4 ruleset
+- name: Генерация кандидатного набора IPv4-правил
   ansible.builtin.template:
     src: iptables.rules.v4.j2
     dest: /root/iptables.ansible-candidate.v4
@@ -47,11 +47,11 @@
     group: root
     mode: "0600"
 
-- name: Validate candidate ruleset without applying
+- name: Проверка кандидатного набора правил без применения
   ansible.builtin.command: iptables-restore --test /root/iptables.ansible-candidate.v4
   changed_when: false
 
-- name: Schedule automatic firewall rollback
+- name: Планирование автоматического отката файрвола
   ansible.builtin.command:
     argv:
       - systemd-run
@@ -63,11 +63,11 @@
       - "iptables-restore < /root/iptables.before-ansible.v4"
   changed_when: true
 
-- name: Apply candidate firewall rules
+- name: Применение кандидатных правил файрвола
   ansible.builtin.command: iptables-restore /root/iptables.ansible-candidate.v4
   changed_when: true
 
-- name: Verify new SSH port is reachable from the controller
+- name: Проверка доступности нового SSH-порта с контроллера
   ansible.builtin.wait_for:
     host: "{{ ansible_host | default(inventory_hostname) }}"
     port: "{{ vpn_server_ssh_port }}"
@@ -77,26 +77,26 @@
   delegate_to: localhost
   become: false
 
-- name: Cancel rollback timer after SSH port is reachable
+- name: Отмена таймера отката после проверки доступности SSH-порта
   ansible.builtin.systemd:
     name: ansible-vpn-fw-rollback.timer
     state: stopped
   failed_when: false
 
-- name: Stop rollback service if it has already started
+- name: Остановка службы отката, если она уже запущена
   ansible.builtin.systemd:
     name: ansible-vpn-fw-rollback.service
     state: stopped
   failed_when: false
 
-- name: Persist verified firewall rules
+- name: Сохранение проверенных правил файрвола
   ansible.builtin.shell: |
     iptables-save > /etc/iptables/rules.v4
     chmod 0600 /etc/iptables/rules.v4
   when: vpn_server_firewall_persist | bool
   changed_when: true
 
-- name: Remove temporary firewall files
+- name: Удаление временных файлов файрвола
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
@@ -104,10 +104,10 @@
     - /root/iptables.before-ansible.v4
     - /root/iptables.ansible-candidate.v4
 
-- name: Warn about unmanaged IPv6
+- name: Предупреждение о неуправляемом IPv6
   ansible.builtin.debug:
     msg: >-
-      IPv6 is not managed by this role. Ensure IPv6 is disabled at the OS/provider
-      level or implement an equivalent ip6tables policy; otherwise IPv6 may bypass
-      the IPv4 firewall.
+      IPv6 не управляется этой ролью. Убедитесь, что IPv6 отключён на уровне ОС/провайдера
+      или реализуйте эквивалентную политику ip6tables; иначе IPv6 может обойти
+      IPv4-файрвол.
   when: not vpn_server_firewall_manage_ipv6 | bool

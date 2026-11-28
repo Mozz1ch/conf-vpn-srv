@@ -1,12 +1,12 @@
 ---
-- name: Display detected OS information
+- name: Вывод информации об ОС
   ansible.builtin.debug:
     msg:
-      - "Distribution: {{ ansible_facts['distribution'] }}"
-      - "Version: {{ ansible_facts['distribution_version'] }}"
-      - "Major version: {{ ansible_facts['distribution_major_version'] }}"
+      - "Дистрибутив: {{ ansible_facts['distribution'] }}"
+      - "Версия: {{ ansible_facts['distribution_version'] }}"
+      - "Основная версия: {{ ansible_facts['distribution_major_version'] }}"
 
-- name: Validate target OS
+- name: Проверка поддерживаемой ОС
   ansible.builtin.assert:
     that:
       - ansible_facts['distribution'] in vpn_server_supported_os
@@ -14,11 +14,11 @@
         (ansible_facts['distribution_major_version'] | string)
         in vpn_server_supported_os[ansible_facts['distribution']]
     fail_msg: >-
-      Unsupported OS: {{ ansible_facts['distribution'] }}
+      Неподдерживаемая ОС: {{ ansible_facts['distribution'] }}
       {{ ansible_facts['distribution_version'] }}.
-      Supported systems: Ubuntu 24/22 and Debian 12/13.
+      Поддерживаемые системы: Ubuntu 24/22 и Debian 12/13.
 
-- name: Validate configuration
+- name: Проверка конфигурации
   ansible.builtin.assert:
     that:
       - vpn_server_ssh_port | int >= 1
@@ -26,25 +26,25 @@
       - vpn_server_ssh_port | int != 22
       - vpn_server_ssh_authorized_keys | length > 0
     fail_msg: >-
-      Set vpn_server_ssh_authorized_keys (preferably in Ansible Vault),
-      and choose a valid non-default SSH port. Do not run without a tested
-      public key.
+      Укажите vpn_server_ssh_authorized_keys (желательно в Ansible Vault)
+      и выберите корректный нестандартный SSH-порт. Не запускайте без проверенного
+      публичного ключа.
 
-- name: Update operating system
+- name: Обновление операционной системы
   ansible.builtin.import_tasks: update.yml
 
-- name: Install 3x-ui
+- name: Установка 3x-ui
   ansible.builtin.import_tasks: install.yml
 
-- name: Read 3x-ui credentials
+- name: Чтение учётных данных 3x-ui
   ansible.builtin.import_tasks: credentials.yml
 
-- name: Configure SSH access
+- name: Настройка SSH-доступа
   ansible.builtin.import_tasks: ssh.yml
 
-- name: Disable IPv6 when this deployment is IPv4-only
+- name: Отключение IPv6 при IPv4-only развёртывании
   ansible.builtin.import_tasks: ipv6.yml
   when: not vpn_server_firewall_manage_ipv6 | bool
 
-- name: Configure firewall
+- name: Настройка файрвола
   ansible.builtin.import_tasks: firewall.yml
